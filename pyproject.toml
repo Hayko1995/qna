@@ -1,0 +1,23 @@
+[project]
+name = "qna"
+version = "0.1.0"
+description = "Q&A system with SSE notifications"
+authors = [
+    {name = "Your Name", email = "you@example.com"}
+]
+dependencies = [
+    "aiosqlite",
+    "uvicorn",
+    "fastapi",
+    "python-dotenv",
+    "openai"
+]
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.poetry]
+package-mode = false
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
