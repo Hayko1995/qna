@@ -1,19 +1,23 @@
+from contextlib import asynccontextmanager
 from .database import Database
-from dotenv import load_dotenv
-import os
+from repository.rag_repository import RagRepository
+from services.rag_service import RagService
+from .constants import OPENROUTER_API_KEY, MODEL, EMBEDDING_MODEL
 
-load_dotenv()
-
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 db = Database()
 
 
-def init_db_lifecycle(app):
-    @app.on_event("startup")
-    async def startup():
-        await db.connect()
-        await db.init_db()
+@asynccontextmanager
+async def lifespan(app):
+    # Startup
+    await db.connect()
+    await db.init_db()
+    rag_repo = RagRepository(db)
+    rag_service = RagService(rag_repo)
+    # This will check hash and build if necessary
+    await rag_service.build_rag()
 
-    @app.on_event("shutdown")
-    async def shutdown():
-        await db.close()
+    yield
+
+    # Shutdown
+    await db.close()

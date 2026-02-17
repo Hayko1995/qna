@@ -10,7 +10,7 @@ from router.health_router import router as health_router
 from router.session_router import router as session_router
 from router.notification_router import router as notification_router
 from router.chat_router import router as chat_router
-from core.config import init_db_lifecycle
+from core.config import lifespan
 
 # Initialize FastAPI
 app = FastAPI(
@@ -18,10 +18,8 @@ app = FastAPI(
     description="Scrapes car listings and removes watermarks",
     version="0.0.1",
     docs_url="/docs",
+    lifespan=lifespan,
 )
-
-# Initialize Database Lifecycle
-init_db_lifecycle(app)
 
 # Add CORS middleware
 app.add_middleware(

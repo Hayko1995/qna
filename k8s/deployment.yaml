@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qna-app
+  namespace: default
+  labels:
+    app: qna-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: qna-app
+  template:
+    metadata:
+      labels:
+        app: qna-app
+    spec:
+      containers:
+      - name: qna-app
+        image: qna-app:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8000
+        env:
+        - name: OPENROUTER_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: qna-secrets
+              key: openrouter-key
+        - name: MODEL
+          value: "openrouter/free"
+        resources:
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+        volumeMounts:
+        - name: knowledge-base
+          mountPath: /app/knowlagebase
+        - name: db-volume
+          mountPath: /app/db
+      volumes:
+      - name: knowledge-base
+        hostPath:
+          path: /path/to/host/knowlagebase
+          type: Directory
+      - name: db-volume
+        emptyDir: {}  # Use PersistentVolumeClaim for production persistence

@@ -4,16 +4,40 @@ from repository.session_repository import SessionRepository
 from openai import OpenAI
 import os
 from prompt.system_prompt import SYSTEM_PROMPT
-from ai_tools.time_tool import TOOLS, AVAILABLE_TOOLS
+from ai_tools.tools import TOOLS, AVAILABLE_TOOLS
+from core.config import MODEL
+import asyncio
+from services.rag_service import RagService
 
 
 class ChatService:
-    def __init__(self, session_repository: SessionRepository):
+    def __init__(self, session_repository: SessionRepository, rag_service: RagService):
         self.session_repository = session_repository
+        self.rag_service = rag_service
         self.client = OpenAI(
             api_key=os.getenv("OPENROUTER_API_KEY"),
             base_url="https://openrouter.ai/api/v1",
         )
+        # Register tools
+        self.tools = TOOLS
+        # Copy available tools and add the bound method for RAG
+        self.available_tools = AVAILABLE_TOOLS.copy()
+        self.available_tools["search_knowledge_base"] = self._search_kb
+
+    async def _search_kb(self, query: str = "") -> str:
+        """Searches the knowledge base and returns formatted context."""
+        if not query:
+            return "Error: No search query provided."
+        rag_results = await self.rag_service.search(query)
+        if not rag_results:
+            return "No relevant information found in the knowledge base."
+
+        context_pieces = []
+        for res in rag_results:
+            source = res.get("metadata", {})
+            content = res.get("content", "").strip()
+            context_pieces.append(f"Source: {source}\nContent: {content}")
+        return "\n\n".join(context_pieces)
 
     async def _log_interaction(
         self, session_id: str, interactions: list, interaction_data: dict
@@ -45,9 +69,9 @@ class ChatService:
         while True:
             # Call LLM
             response = self.client.chat.completions.create(
-                model="openrouter/free",
+                model=MODEL,
                 messages=messages,
-                tools=TOOLS,
+                tools=self.tools,
             )
 
             response_message = response.choices[0].message
@@ -55,31 +79,34 @@ class ChatService:
 
             if tool_calls:
                 tool_used = True
-                # Normalize tool calls: Ensure 'arguments' is always present for strict providers
+                # Normalize tool calls
                 msg_dict = response_message.model_dump()
-                # Ensure 'content' is not None for strict providers
                 if msg_dict.get("content") is None:
                     msg_dict["content"] = ""
 
                 for tc in msg_dict.get("tool_calls", []):
-                    # Ensure 'function' key and its 'arguments' string are present
                     if "function" in tc:
                         if tc["function"].get("arguments") is None:
                             tc["function"]["arguments"] = "{}"
 
-                # Append the normalized message to history and active messages
                 messages.append(msg_dict)
                 history.append(msg_dict)
 
                 for tool_call in tool_calls:
                     function_name = tool_call.function.name
-                    function_to_call = AVAILABLE_TOOLS.get(function_name)
+                    function_to_call = self.available_tools.get(function_name)
+
                     if function_to_call:
                         function_args_str = tool_call.function.arguments
                         function_args = (
                             json.loads(function_args_str) if function_args_str else {}
                         )
-                        function_response = function_to_call(**function_args)
+
+                        # Handle both sync and async tools
+                        if asyncio.iscoroutinefunction(function_to_call):
+                            function_response = await function_to_call(**function_args)
+                        else:
+                            function_response = function_to_call(**function_args)
 
                         # Collect Tool Interaction
                         turn_data[function_name] = {
@@ -87,7 +114,7 @@ class ChatService:
                             "response": function_response,
                         }
 
-                        # Append tool response to messages
+                        # Append tool response
                         tool_msg = {
                             "tool_call_id": tool_call.id,
                             "role": "tool",
