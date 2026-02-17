@@ -67,12 +67,29 @@ class ChatService:
         messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history
 
         while True:
-            # Call LLM
-            response = self.client.chat.completions.create(
-                model=MODEL,
-                messages=messages,
-                tools=self.tools,
-            )
+            # Call LLM with retries
+            max_retries = 3
+            retry_delay = 1
+            response = None
+
+            for attempt in range(max_retries):
+                try:
+                    response = self.client.chat.completions.create(
+                        model=MODEL,
+                        messages=messages,
+                        tools=self.tools,
+                    )
+                    if response and getattr(response, "choices", None):
+                        break
+                except Exception as e:
+                    print(f"LLM call attempt {attempt + 1} failed: {e}")
+
+                if attempt < max_retries - 1:
+                    await asyncio.sleep(retry_delay)
+                    retry_delay *= 2
+
+            if not response or not getattr(response, "choices", None):
+                return "I'm sorry, I'm having trouble connecting to the AI service. Please try again later."
 
             response_message = response.choices[0].message
             tool_calls = response_message.tool_calls
