@@ -17,7 +17,7 @@ COPY pyproject.toml poetry.lock ./
 # Export requirements to install with pip (smaller image) or use poetry
 # Using poetry to install dependencies in a virtualenv or system
 RUN poetry config virtualenvs.create false \
-    && poetry install --no-dev --no-interaction --no-ansi
+    && poetry install --no-interaction --no-ansi
 
 # Final stage
 FROM python:3.11-slim

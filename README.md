@@ -22,17 +22,24 @@ This project uses [Poetry](https://python-poetry.org/) for dependency management
     poetry run pytest
     ```
 
-3.  **Run with Docker**:
+4.  **Run with Docker**:
+
     Build the image:
     ```bash
-    docker build -t qna-app .
-    ```
-    Run the container:
-    ```bash
-    docker run -p 8000:8000 --env-file .env qna-app
+    docker build -t qna .
     ```
 
-4.  **Run with Kubernetes**:
+    Run the container:
+    ```bash
+    docker run -p 8000:8000 --env-file .env qna
+    ```
+
+    Run tests inside the container:
+    ```bash
+    docker run --rm qna pytest
+    ```
+
+5.  **Run with Kubernetes**:
     Ensure you have a secret for the API key:
     ```bash
     kubectl create secret generic qna-secrets --from-literal=openrouter-key=YOUR_KEY
